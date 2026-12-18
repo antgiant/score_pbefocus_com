@@ -39,6 +39,14 @@ async function initialize_state() {
   initialize_state_retry_count = 0;
 
   try {
+    // Wait for saved data to load from IndexedDB before deciding whether this is a first run
+    if (typeof yjsPersistenceReady !== 'undefined' && yjsPersistenceReady) {
+      await Promise.race([
+        yjsPersistenceReady,
+        new Promise(function(resolve) { setTimeout(resolve, 5000); })
+      ]);
+    }
+
     // Check if Yjs has data (v2.0 or v3.0+)
     if (has_yjs_data()) {
       // Load from Yjs (will migrate v2.0 to v5.0 if needed)

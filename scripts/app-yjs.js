@@ -1842,6 +1842,8 @@ function check_old_v2_database_exists() {
  * Sets up global doc for metadata and prepares for per-session docs
  * Checks for old v2.0 database and loads from it if available
  */
+var yjsPersistenceReady = Promise.resolve(false);
+
 function initialize_yjs() {
   // Check if IndexedDB is available
   if (!window.indexedDB) {
@@ -1882,10 +1884,11 @@ function initialize_yjs() {
       }
     });
 
-    // Schedule IndexedDB persistence setup on idle (after first paint)
-    // This prevents 3000ms timeout from blocking startup
-    schedule_yjs_indexeddb_setup();
-    
+    // Load saved data from IndexedDB right away. initialize_state() awaits this
+    // promise (with a timeout) so it never mistakes "not loaded yet" for "no data"
+    // and creates a fresh quiz over the user's saved one.
+    yjsPersistenceReady = setup_yjs_indexeddb_persistence();
+
     return true;
   } catch (error) {
     console.error('Failed to initialize Yjs:', error);
@@ -1901,39 +1904,44 @@ function initialize_yjs() {
 function setup_yjs_indexeddb_persistence() {
   if (!window.indexedDB || typeof IndexeddbPersistence === 'undefined') {
     console.log('IndexedDB not available or persistence library not loaded');
-    return;
+    return Promise.resolve(false);
   }
 
-  try {
-    check_old_v2_database_exists().then(oldDbExists => {
-      const dbKey = oldDbExists ? 'pbe-score-keeper' : 'pbe-score-keeper-global';
-      console.log('Setting up IndexedDB persistence with key:', dbKey);
-      
-      setYProvider(new IndexeddbPersistence(dbKey, getGlobalDoc()));
+  return new Promise(function(resolve) {
+    try {
+      check_old_v2_database_exists().then(function(oldDbExists) {
+        const dbKey = oldDbExists ? 'pbe-score-keeper' : 'pbe-score-keeper-global';
+        console.log('Setting up IndexedDB persistence with key:', dbKey);
 
-      yProvider.on('synced', function() {
-        console.log('Global Yjs doc synced with IndexedDB from:', dbKey);
+        setYProvider(new IndexeddbPersistence(dbKey, getGlobalDoc()));
 
-        // Check document state
-        const meta = getGlobalDoc().getMap('meta');
-        if (meta.size === 0) {
-          console.log('Empty Yjs document detected');
-        } else {
-          const version = meta.get('dataVersion');
-          console.log('Loaded Yjs data from IndexedDB, version:', version);
-        }
-        
-        // Set up BroadcastChannel for cross-tab sync of global doc
-        if (typeof BroadcastChannel !== 'undefined') {
-          setupBroadcastChannelSync(getGlobalDoc(), 'pbe-global', function(channel) {
-            DocManager.globalBroadcast = channel;
-          });
-        }
+        yProvider.on('synced', function() {
+          console.log('Global Yjs doc synced with IndexedDB from:', dbKey);
+
+          const meta = getGlobalDoc().getMap('meta');
+          if (meta.size === 0) {
+            console.log('Empty Yjs document detected');
+          } else {
+            console.log('Loaded Yjs data from IndexedDB, version:', meta.get('dataVersion'));
+          }
+
+          // Set up BroadcastChannel for cross-tab sync of global doc
+          if (typeof BroadcastChannel !== 'undefined' && !DocManager.globalBroadcast) {
+            setupBroadcastChannelSync(getGlobalDoc(), 'pbe-global', function(channel) {
+              DocManager.globalBroadcast = channel;
+            });
+          }
+          resolve(true);
+        });
+      }).catch(function(error) {
+        console.error('Failed to set up IndexedDB persistence:', error);
+        resolve(false);
       });
-    });
-  } catch (error) {
-    console.error('Failed to set up IndexedDB persistence:', error);
-  }
+    } catch (error) {
+      console.error('Failed to set up IndexedDB persistence:', error);
+      resolve(false);
+    }
+  });
 }
 
 /**
