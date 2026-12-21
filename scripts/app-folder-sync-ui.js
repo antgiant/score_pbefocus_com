@@ -114,6 +114,8 @@ var FolderSyncUI = (function () {
         html += '<button type="button" class="config-add-btn" id="storage-reconnect">' + esc(t("storage.reconnect")) + '</button> ';
       }
       html += '<button type="button" class="config-add-btn" id="storage-stop">' + esc(t("storage.stop_sync")) + '</button></div>';
+      html += '<div class="storage-scorer">' + scorerFieldHTML("storage-scorer-edit", config.scorerName) +
+        ' <button type="button" class="config-add-btn" id="storage-scorer-save">' + esc(t("storage.scorer_save")) + '</button></div>';
       if (status.state === "auth") {
         html += '<p class="storage-warning" role="alert">' + esc(t("storage.reconnect_message")) + '</p>';
       }
@@ -142,7 +144,8 @@ var FolderSyncUI = (function () {
     if (!auth.isConfigured()) {
       return '<p class="storage-hint">' + esc(t("storage.not_configured", { provider: providerName(provider) })) + '</p>';
     }
-    var html = '<p class="storage-hint">' + esc(t("storage.private_desc")) + '</p>' +
+    var html = '<div class="storage-scorer">' + scorerFieldHTML("storage-scorer-name", "") + '</div>' +
+      '<p class="storage-hint">' + esc(t("storage.private_desc")) + '</p>' +
       '<button type="button" class="config-add-btn" id="storage-private">' + esc(t("storage.private_button")) + '</button>';
     if (provider === "google") {
       html += '<p class="storage-hint">' + esc(t("storage.sheet_desc")) + '</p>' +
@@ -155,6 +158,21 @@ var FolderSyncUI = (function () {
         '<button type="button" class="config-add-btn" id="storage-shared">' + esc(t("storage.link_button")) + '</button>';
     }
     return html;
+  }
+
+  var SCORER_NAME_MAX = 40;
+
+  /** Optional name the scorer types; it is shown on history entries. No name or email is taken from the account. */
+  function scorerFieldHTML(id, value) {
+    return '<label for="' + id + '">' + esc(t("storage.scorer_label")) + '</label> ' +
+      '<input type="text" id="' + id + '" maxlength="' + SCORER_NAME_MAX + '" autocomplete="off" value="' + esc(value || "") + '">' +
+      '<p class="storage-hint">' + esc(t("storage.scorer_hint")) + '</p>';
+  }
+
+  function readScorerName(id) {
+    var input = document.getElementById(id);
+    var value = input ? String(input.value || "").trim().slice(0, SCORER_NAME_MAX) : "";
+    return value || null;
   }
 
   function setMessage(text) {
@@ -239,14 +257,16 @@ var FolderSyncUI = (function () {
     var sessionId = get_current_session_id();
     on("storage-sync-now", function () { FolderSync.syncNow(); });
     on("storage-stop", function () { FolderSync.disable(sessionId); rerender(); updateIndicator(); });
+    on("storage-scorer-save", function () {
+      FolderSync.setScorerName(sessionId, readScorerName("storage-scorer-edit"));
+      setMessage(t("storage.scorer_saved"));
+    });
     on("storage-reconnect", function () {
       var config = FolderSync.readConfig(sessionId);
       var shared = config && config.mode === "shared";
       var reauth = FolderAuth.get(config.provider);
       guarded(function () {
-        return reauth.signIn(shared)
-          .then(function () { return reauth.getUserName(); })
-          .then(function (name) { FolderSync.setScorerName(sessionId, name); });
+        return reauth.signIn(shared);
       }).then(function (ok) {
         if (ok) { FolderSync.syncNow(); rerender(); }
       });
@@ -327,15 +347,12 @@ var FolderSyncUI = (function () {
       return Promise.resolve(false);
     }
     var common = function () { return { fetch: fetchImpl, getToken: function () { return auth.getToken(); } }; };
-    var scorerName = null;
+    var scorerName = readScorerName("storage-scorer-name");
 
     return guarded(function () {
       // signIn must start inside the click handler so the popup is allowed.
       var signedIn = provider === "microsoft" ? auth.signIn(shared) : (auth.isSignedIn() ? Promise.resolve() : auth.signIn());
       return signedIn.then(function () {
-        // The signed-in account's name (or email if no name is reported) becomes the scorer name on history entries.
-        return auth.getUserName().then(function (name) { scorerName = name; });
-      }).then(function () {
         if (kind === "sheet-create") {
           return FolderProviders.createGoogleSheet(Object.assign(common(), {
             title: t("storage.sheet_title", { name: sessionName || sessionId }),

@@ -185,6 +185,7 @@ describe('FolderSync controller', () => {
     const html = run('FolderSyncUI.dialogHTML()');
     assert.match(html, /storage\.scorer_name:\{"name":"scorer@example\.org"\}/);
     assert.match(html, /storage\.scorer_name_note/);
+    assert.match(html, /id="storage-scorer-edit"[^>]*value="scorer@example\.org"/);
     run('FolderSync.setScorerName("sess-1", "other@example.org")');
     assert.strictEqual(run('FolderSync.readConfig("sess-1").scorerName'), 'other@example.org');
     assert.strictEqual(run('FolderSync.getScorerName()'), 'other@example.org');
@@ -194,18 +195,13 @@ describe('FolderSync controller', () => {
     assert.strictEqual(run('FolderSync.getScorerName()'), null);
   });
 
-  it('prefers the provider display name over the email, falling back to the email', async () => {
-    run('FolderAuth.microsoft.getApp = function () { return Promise.resolve(); }');
-    run('FolderAuth.microsoft.account = { name: "Pat Scorer", username: "pat@example.org" }');
-    assert.strictEqual(await run('FolderAuth.microsoft.getUserName()'), 'Pat Scorer');
-    run('FolderAuth.microsoft.account = { username: "pat@example.org" }');
-    assert.strictEqual(await run('FolderAuth.microsoft.getUserName()'), 'pat@example.org');
-    run('FolderAuth.microsoft.account = null');
-    assert.strictEqual(await run('FolderAuth.microsoft.getUserName()'), null);
-
-    run('FolderAuth.google.email = "pat@example.org"; FolderAuth.google.displayName = "Pat Scorer"');
-    assert.strictEqual(await run('FolderAuth.google.getUserName()'), 'Pat Scorer');
-    run('FolderAuth.google.displayName = null');
-    assert.strictEqual(await run('FolderAuth.google.getUserName()'), 'pat@example.org');
+  it('asks for no name or email from the account; the scorer types a name instead', async () => {
+    assert.strictEqual(run('typeof FolderAuth.google.getUserName'), 'undefined');
+    assert.strictEqual(run('typeof FolderAuth.microsoft.getUserName'), 'undefined');
+    run('FOLDER_SYNC_CONFIG.google = { clientId: "a", apiKey: "b", appId: "c" }');
+    const panel = run('FolderSyncUI.providerPanelHTML("google")');
+    assert.match(panel, /id="storage-scorer-name"[^>]*maxlength="40"/);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../scripts/app-folder-auth.js'), 'utf8');
+    assert.doesNotMatch(src, /userinfo/);
   });
 });
