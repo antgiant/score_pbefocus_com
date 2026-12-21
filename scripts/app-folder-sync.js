@@ -97,10 +97,24 @@ var FolderSync = (function () {
   function buildBackend(config) {
     var auth = FolderAuth.get(config.provider);
     var common = { fetch: function () { return fetch.apply(null, arguments); }, getToken: function () { return auth.getToken(); } };
+    if (config.provider === "google" && config.folder.sheetId) {
+      return FolderProviders.createGoogleSheetBackend(Object.assign({ sheetId: config.folder.sheetId }, common));
+    }
     if (config.provider === "google") {
       return FolderProviders.createGoogleBackend(Object.assign({ folderId: config.folder.folderId }, common));
     }
     return FolderProviders.createGraphBackend(Object.assign({ folder: config.folder }, common));
+  }
+
+  /**
+   * A shared Google Sheet is polled half as often: Google allows 300 Sheets
+   * reads a minute for the whole site, shared by every event at once.
+   */
+  var SHEET_POLL_FACTOR = 2;
+
+  function intervalFor(config, interval) {
+    if (interval == null) { return null; }
+    return config && config.folder && config.folder.sheetId ? interval * SHEET_POLL_FACTOR : interval;
   }
 
   // ------------------------------------------------------------- status
@@ -126,6 +140,7 @@ var FolderSync = (function () {
     s.provider = current.config.provider;
     s.folderName = current.config.folderName;
     s.scorerName = current.config.scorerName || null;
+    s.sheetUrl = (current.config.folder && current.config.folder.sheetUrl) || null;
     return s;
   }
 
@@ -139,7 +154,7 @@ var FolderSync = (function () {
     if (!current) { return; }
     clearTimeout(current.timer);
     var hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
-    var interval = delay != null ? delay : FolderSyncEngine.pollInterval({ hidden: hidden, active: isActive() });
+    var interval = delay != null ? delay : intervalFor(current.config, FolderSyncEngine.pollInterval({ hidden: hidden, active: isActive() }));
     if (interval == null) { return; } // hidden: resumes on visibilitychange
     current.timer = setTimeout(function () { syncNow(); }, interval);
   }
@@ -278,6 +293,7 @@ var FolderSync = (function () {
     onChange: onChange,
     onSessionChanged: onSessionChanged,
     init: init,
+    intervalFor: intervalFor,
     getCurrentSessionId: function () { return current && current.sessionId; }
   };
 })();

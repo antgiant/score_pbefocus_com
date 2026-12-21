@@ -158,3 +158,111 @@ describe('session marker', () => {
     assert.equal(P.parseMarker(new Uint8Array([1, 2])), null);
   });
 });
+
+describe('google sheet backend', () => {
+  // A tiny in-memory Sheets API: tabs hold column A as an array of strings.
+  function fakeSheets() {
+    const tabs = { About: ['Score Keeper uses this Sheet.'] };
+    const routes = [
+      [(u, i) => u.includes(':batchUpdate'), (u, i) => {
+        const title = JSON.parse(i.body).requests[0].addSheet.properties.title;
+        if (tabs[title]) { return { status: 400 }; }
+        tabs[title] = [];
+        return { json: {} };
+      }],
+      [(u, i) => u.includes('/values/') && i.method === 'PUT', (u, i) => {
+        const range = decodeURIComponent(u.split('/values/')[1].split('?')[0]);
+        const title = range.slice(1, range.lastIndexOf("'!")).replace(/''/g, "'");
+        const values = JSON.parse(i.body).values.map((r) => r[0]);
+        values.forEach((v, n) => { tabs[title][n] = v; });
+        return { json: {} };
+      }],
+      [(u) => u.includes('includeGridData=true'), () => ({
+        json: { sheets: Object.keys(tabs).map((title) => ({
+          properties: { title },
+          data: [{ rowData: tabs[title].map((v) => ({ values: [{ userEnteredValue: { stringValue: v } }] })) }]
+        })) }
+      })]
+    ];
+    return { tabs, fetch: fakeFetch(routes) };
+  }
+
+  it('round-trips bytes through tabs and ignores tabs it did not write', async () => {
+    const s = fakeSheets();
+    const a = P.createGoogleSheetBackend({ fetch: s.fetch, getToken: token, sheetId: 'S', now: () => 1000 });
+    assert.deepEqual(await a.list(), []);
+    await a.put('c-a.yjs', new Uint8Array([1, 2, 3, 250]));
+
+    const b = P.createGoogleSheetBackend({ fetch: s.fetch, getToken: token, sheetId: 'S' });
+    const list = await b.list();
+    assert.equal(list.length, 1);
+    assert.equal(list[0].name, 'c-a.yjs');
+    assert.equal(list[0].modified, 1000);
+    assert.deepEqual([...await b.get('c-a.yjs')], [1, 2, 3, 250]);
+    assert.equal(await b.get('About'), null);
+    assert.equal(await b.get('missing.yjs'), null);
+  });
+
+  it('splits large files across cells and changes the revision when content changes', async () => {
+    const s = fakeSheets();
+    const a = P.createGoogleSheetBackend({ fetch: s.fetch, getToken: token, sheetId: 'S' });
+    await a.list();
+    const big = new Uint8Array(70000).map((_, i) => i % 256);
+    await a.put('snapshot-a.yjs', big);
+    assert.ok(s.tabs['snapshot-a.yjs'].length >= 4, 'several chunk cells');
+    s.tabs['snapshot-a.yjs'].forEach((cell) => assert.ok(cell.length <= 50000));
+    const first = (await a.list())[0].rev;
+    assert.deepEqual([...await a.get('snapshot-a.yjs')], [...big]);
+
+    // A shorter rewrite leaves stale cells below; the chunk count in A1 keeps them out.
+    await a.put('snapshot-a.yjs', new Uint8Array([9]));
+    const after = await a.list();
+    assert.notEqual(after[0].rev, first);
+    assert.deepEqual([...await a.get('snapshot-a.yjs')], [9]);
+  });
+
+  it('reuses a tab another device created first', async () => {
+    const s = fakeSheets();
+    const a = P.createGoogleSheetBackend({ fetch: s.fetch, getToken: token, sheetId: 'S' });
+    const b = P.createGoogleSheetBackend({ fetch: s.fetch, getToken: token, sheetId: 'S' });
+    await a.put('pbe-session.json', new Uint8Array([1]));
+    await b.put('pbe-session.json', new Uint8Array([2]));
+    await a.list();
+    assert.deepEqual([...await a.get('pbe-session.json')], [2]);
+  });
+
+  it('lets two scorers merge Yjs edits through one Sheet', async () => {
+    const Y = require('yjs');
+    const Engine = require('../../scripts/app-folder-sync-engine.js');
+    const { createMemoryStore } = require('../helpers/mock-folder-backend');
+    const s = fakeSheets();
+    const make = (id) => {
+      const doc = new Y.Doc();
+      const backend = P.createGoogleSheetBackend({ fetch: s.fetch, getToken: token, sheetId: 'S' });
+      return { doc, engine: Engine.create({ Y, doc, backend, store: createMemoryStore(), clientId: id }) };
+    };
+    const one = make('aaaa'), two = make('bbbb');
+    await one.engine.start(); await two.engine.start();
+    one.doc.getMap('m').set('team1', 10);
+    two.doc.getMap('m').set('team2', 20);
+    for (let i = 0; i < 3; i++) { await one.engine.sync(); await two.engine.sync(); }
+    assert.equal(JSON.stringify(Object.entries(one.doc.getMap('m').toJSON()).sort()), '[["team1",10],["team2",20]]');
+    assert.equal(JSON.stringify(Object.entries(two.doc.getMap('m').toJSON()).sort()), '[["team1",10],["team2",20]]');
+  });
+
+  it('quotes tab names in ranges and creates the event Sheet with an about tab', async () => {
+    const s = fakeSheets();
+    const a = P.createGoogleSheetBackend({ fetch: s.fetch, getToken: token, sheetId: 'S' });
+    await a.put("it's.yjs", new Uint8Array([1]));
+    assert.ok(decodeURIComponent(s.fetch.calls.at(-1).url).includes("'it''s.yjs'!A1:A2"));
+
+    const f = fakeFetch([['spreadsheets?fields', (u, i) => {
+      const body = JSON.parse(i.body);
+      assert.equal(body.properties.title, 'PBE Score: Q');
+      assert.equal(body.sheets[0].properties.title, 'About');
+      return { json: { spreadsheetId: 'NEW', spreadsheetUrl: 'https://docs.google.com/x', properties: { title: 'PBE Score: Q' } } };
+    }]]);
+    const made = await P.createGoogleSheet({ fetch: f, getToken: token, title: 'PBE Score: Q', aboutTitle: 'About', aboutText: 'x' });
+    assert.deepEqual(made, { sheetId: 'NEW', name: 'PBE Score: Q', url: 'https://docs.google.com/x' });
+  });
+});

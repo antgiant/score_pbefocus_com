@@ -77,6 +77,21 @@ describe('Storage & Sync dialog markup', () => {
     const g = run('FolderSyncUI.providerPanelHTML("google")');
     assert.match(g, /id="storage-private"/);
     assert.doesNotMatch(g, /id="storage-link"/);
+    assert.match(g, /id="storage-sheet-create"/);
+    assert.match(g, /id="storage-sheet-join"/);
+  });
+
+  it('uses the Sheet backend and slower polling for a shared Google Sheet, with a link to share it', async () => {
+    run(`FolderSync.writeConfig("sess-1", { provider: "google", mode: "shared", folder: { sheetId: "S1", sheetUrl: "https://docs.google.com/spreadsheets/d/S1/edit" }, folderName: "PBE Score: Q", clientId: "abc" });
+         FolderAuth.google.getToken = function () { return Promise.reject({ code: "auth", status: 401 }); };`);
+    await run('FolderSync.startForSession("sess-1")');
+    await run('FolderSync.syncNow()');
+    const html = run('FolderSyncUI.dialogHTML()');
+    assert.match(html, /href="https:\/\/docs\.google\.com\/spreadsheets\/d\/S1\/edit"/);
+    assert.strictEqual(run('FolderSync.intervalFor({ folder: { sheetId: "S1" } }, 15000)'), 30000);
+    assert.strictEqual(run('FolderSync.intervalFor({ folder: { folderId: "F" } }, 15000)'), 15000);
+    assert.strictEqual(run('FolderSync.intervalFor({ folder: { sheetId: "S1" } }, null)'), null);
+    run('FolderSync.stop()');
   });
 
   it('local choice has no provider panel', () => {

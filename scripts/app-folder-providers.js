@@ -158,6 +158,192 @@ var FolderProviders = (function () {
     return step("root", 0);
   }
 
+  // ---------------------------------------------------------- Google Sheet
+
+  /**
+   * A shared event kept in one Google Sheet instead of a folder.
+   *
+   * With the drive.file permission each person only reaches files they created
+   * with the app or chose in Google's picker, so a shared folder shows each
+   * scorer only their own files. A single Sheet that every scorer picks once
+   * works around that: each "file" the engine writes becomes a tab named after
+   * it, holding the bytes as base64 text split across cells of column A.
+   *
+   *   A1      "pbe1|{rev}|{chunkCount}|{modifiedMs}"
+   *   A2...   base64 chunks
+   *
+   * One spreadsheets.get call per cycle returns every tab, so list() fetches the
+   * content too and get() answers from that copy. Each device still writes only
+   * its own tabs, so Yjs merges exactly as it does with folder files.
+   */
+  var SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets";
+  var SHEET_CELL_CHARS = 40000; // a cell holds at most 50,000 characters
+  var SHEET_META_PREFIX = "pbe1|";
+
+  function bytesToBase64(bytes) {
+    if (typeof Buffer !== "undefined" && typeof btoa !== "function") {
+      return Buffer.from(bytes).toString("base64");
+    }
+    var out = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      out += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(out);
+  }
+
+  function base64ToBytes(text) {
+    if (typeof Buffer !== "undefined" && typeof atob !== "function") {
+      return new Uint8Array(Buffer.from(text, "base64"));
+    }
+    var bin = atob(text);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+    return bytes;
+  }
+
+  /** Short content hash (FNV-1a) used as the tab's revision. */
+  function contentRev(text) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16) + "-" + text.length;
+  }
+
+  function parseSheetMeta(value) {
+    if (typeof value !== "string" || value.indexOf(SHEET_META_PREFIX) !== 0) { return null; }
+    var parts = value.split("|");
+    var count = parseInt(parts[2], 10);
+    if (!parts[1] || !(count >= 0)) { return null; }
+    var modified = parseInt(parts[3], 10);
+    return { rev: parts[1], count: count, modified: isNaN(modified) ? undefined : modified };
+  }
+
+  /** Quote a tab title for A1 notation ('it''s'!A1). */
+  function sheetRange(title, range) {
+    return "'" + String(title).replace(/'/g, "''") + "'!" + range;
+  }
+
+  function cellText(cell) {
+    var v = cell && cell.userEnteredValue;
+    if (!v) { return ""; }
+    if (typeof v.stringValue === "string") { return v.stringValue; }
+    return v.numberValue != null ? String(v.numberValue) : "";
+  }
+
+  /**
+   * @param {{fetch: Function, getToken: Function, sheetId: string, now?: Function}} o
+   */
+  function createGoogleSheetBackend(o) {
+    var base = SHEETS_API + "/" + encodeURIComponent(o.sheetId);
+    var now = o.now || function () { return Date.now(); };
+    var tabs = {}; // title -> { meta, text } from the last list()
+
+    function sheetReq(url, init) {
+      return request(o.fetch, o.getToken, url, init);
+    }
+
+    function readAll() {
+      var fields = "sheets(properties(title),data(rowData(values(userEnteredValue))))";
+      return sheetReq(base + "?includeGridData=true&fields=" + encodeURIComponent(fields))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          var found = {};
+          (data.sheets || []).forEach(function (s) {
+            var title = s.properties && s.properties.title;
+            if (!title) { return; }
+            var rows = (s.data && s.data[0] && s.data[0].rowData) || [];
+            var first = rows[0] && rows[0].values && rows[0].values[0];
+            var meta = parseSheetMeta(cellText(first));
+            if (!meta) {
+              found[title] = { meta: null, text: null };
+              return;
+            }
+            var text = "";
+            for (var i = 1; i <= meta.count; i++) {
+              text += cellText(rows[i] && rows[i].values && rows[i].values[0]);
+            }
+            found[title] = { meta: meta, text: text };
+          });
+          tabs = found;
+          return found;
+        });
+    }
+
+    function addTab(title) {
+      return sheetReq(base + ":batchUpdate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requests: [{ addSheet: { properties: { title: title } } }] })
+      }).catch(function (err) {
+        // Another write (or another tab of this device) created it first.
+        if (err && err.status === 400) { return null; }
+        throw err;
+      });
+    }
+
+    return {
+      list: function () {
+        return readAll().then(function (found) {
+          var out = [];
+          Object.keys(found).forEach(function (title) {
+            var tab = found[title];
+            if (tab.meta) { out.push({ name: title, rev: tab.meta.rev, modified: tab.meta.modified }); }
+          });
+          return out;
+        });
+      },
+      get: function (name) {
+        var tab = tabs[name];
+        if (!tab || !tab.meta) { return Promise.resolve(null); }
+        try {
+          return Promise.resolve(base64ToBytes(tab.text));
+        } catch (e) {
+          return Promise.resolve(new Uint8Array(0));
+        }
+      },
+      put: function (name, bytes) {
+        var text = bytesToBase64(bytes);
+        var chunks = [];
+        for (var i = 0; i < text.length; i += SHEET_CELL_CHARS) { chunks.push(text.slice(i, i + SHEET_CELL_CHARS)); }
+        var meta = SHEET_META_PREFIX + contentRev(text) + "|" + chunks.length + "|" + now();
+        var values = [[meta]].concat(chunks.map(function (c) { return [c]; }));
+        var ready = tabs[name] ? Promise.resolve() : addTab(name);
+        return ready.then(function () {
+          var url = base + "/values/" + encodeURIComponent(sheetRange(name, "A1:A" + values.length)) + "?valueInputOption=RAW";
+          return sheetReq(url, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ values: values })
+          });
+        }).then(function () {
+          tabs[name] = { meta: parseSheetMeta(meta), text: text };
+        });
+      }
+    };
+  }
+
+  /**
+   * Create the Sheet for a shared event, with an "about" tab explaining what
+   * it is. Resolves { sheetId, name, url }.
+   */
+  function createGoogleSheet(o) {
+    return request(o.fetch, o.getToken, SHEETS_API + "?fields=" + encodeURIComponent("spreadsheetId,spreadsheetUrl,properties.title"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        properties: { title: o.title },
+        sheets: [{
+          properties: { title: o.aboutTitle },
+          data: [{ rowData: [{ values: [{ userEnteredValue: { stringValue: o.aboutText } }] }] }]
+        }]
+      })
+    }).then(function (r) { return r.json(); }).then(function (s) {
+      return { sheetId: s.spreadsheetId, name: (s.properties && s.properties.title) || o.title, url: s.spreadsheetUrl };
+    });
+  }
+
   // ----------------------------------------------------------------- Graph
 
   /**
@@ -297,6 +483,8 @@ var FolderProviders = (function () {
 
   return {
     createGoogleBackend: createGoogleBackend,
+    createGoogleSheetBackend: createGoogleSheetBackend,
+    createGoogleSheet: createGoogleSheet,
     ensureGoogleFolderPath: ensureGoogleFolderPath,
     ensureGoogleSubfolder: ensureGoogleSubfolder,
     createGraphSubfolder: createGraphSubfolder,

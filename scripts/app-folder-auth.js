@@ -149,6 +149,39 @@ var FolderAuth = (function () {
       });
     },
 
+    /**
+     * Open the Google Picker to choose a shared event's Sheet. Picking it is what
+     * gives this app (drive.file) access to a Sheet another scorer created.
+     * Resolves { sheetId, name } or null.
+     */
+    pickSpreadsheet: function () {
+      var self = this;
+      return self.getToken().then(function (token) {
+        return loadScript(GAPI_URL).then(function () {
+          return new Promise(function (resolve) { window.gapi.load("picker", resolve); });
+        }).then(function () {
+          return new Promise(function (resolve) {
+            var picker = window.google.picker;
+            var view = new picker.DocsView(picker.ViewId.SPREADSHEETS).setIncludeFolders(true);
+            new picker.PickerBuilder()
+              .addView(view)
+              .setOAuthToken(token)
+              .setDeveloperKey(config().google.apiKey)
+              .setAppId(config().google.appId)
+              .setCallback(function (data) {
+                if (data.action === picker.Action.PICKED) {
+                  resolve({ sheetId: data.docs[0].id, name: data.docs[0].name });
+                } else if (data.action === picker.Action.CANCEL) {
+                  resolve(null);
+                }
+              })
+              .build()
+              .setVisible(true);
+          });
+        });
+      });
+    },
+
     signOut: function () {
       if (this.token && window.google && window.google.accounts) {
         window.google.accounts.oauth2.revoke(this.token, function () {});

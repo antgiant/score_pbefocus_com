@@ -78,6 +78,10 @@ var FolderSyncUI = (function () {
     var parts = [];
     parts.push("<strong>" + esc(statusText(status)) + "</strong>");
     parts.push(esc(t("storage.connected_to", { provider: providerName(status.provider), folder: status.folderName || "" })));
+    if (status.sheetUrl && /^https:\/\/docs\.google\.com\//.test(status.sheetUrl)) {
+      parts.push('<a href="' + esc(status.sheetUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(t("storage.sheet_open")) + '</a>');
+      parts.push(esc(t("storage.sheet_share_hint")));
+    }
     parts.push(esc(status.lastSync ? t("storage.last_sync", { time: formatTime(status.lastSync) }) : t("storage.never_synced")));
     if (status.pending) { parts.push(esc(t("storage.pending_changes"))); }
     if (status.mode === "relay") {
@@ -139,12 +143,14 @@ var FolderSyncUI = (function () {
       return '<p class="storage-hint">' + esc(t("storage.not_configured", { provider: providerName(provider) })) + '</p>';
     }
     var html = '<p class="storage-hint">' + esc(t("storage.private_desc")) + '</p>' +
-      '<button type="button" class="config-add-btn" id="storage-private">' + esc(t("storage.private_button")) + '</button>' +
-      '<p class="storage-hint">' + esc(t("storage.shared_desc")) + '</p>';
+      '<button type="button" class="config-add-btn" id="storage-private">' + esc(t("storage.private_button")) + '</button>';
     if (provider === "google") {
-      html += '<button type="button" class="config-add-btn" id="storage-shared">' + esc(t("storage.shared_button")) + '</button>';
+      html += '<p class="storage-hint">' + esc(t("storage.sheet_desc")) + '</p>' +
+        '<button type="button" class="config-add-btn" id="storage-sheet-create">' + esc(t("storage.sheet_create_button")) + '</button> ' +
+        '<button type="button" class="config-add-btn" id="storage-sheet-join">' + esc(t("storage.sheet_join_button")) + '</button>';
     } else {
-      html += '<label for="storage-link">' + esc(t("storage.link_label")) + '</label> ' +
+      html += '<p class="storage-hint">' + esc(t("storage.shared_desc")) + '</p>' +
+        '<label for="storage-link">' + esc(t("storage.link_label")) + '</label> ' +
         '<input type="url" id="storage-link" placeholder="' + esc(t("storage.link_placeholder")) + '"> ' +
         '<button type="button" class="config-add-btn" id="storage-shared">' + esc(t("storage.link_button")) + '</button>';
     }
@@ -257,6 +263,8 @@ var FolderSyncUI = (function () {
       panel.innerHTML = providerPanelHTML(provider);
       on("storage-private", function () { setupFolder(provider, "private"); });
       on("storage-shared", function () { setupFolder(provider, "shared"); });
+      on("storage-sheet-create", function () { setupFolder("google", "sheet-create"); });
+      on("storage-sheet-join", function () { setupFolder("google", "sheet-join"); });
     }
     Array.prototype.forEach.call(overlay.querySelectorAll('input[name="storage-provider"]'), function (r) {
       r.addEventListener("change", renderPanel);
@@ -290,6 +298,9 @@ var FolderSyncUI = (function () {
   function backendFor(provider, folder) {
     var auth = FolderAuth.get(provider);
     var common = { fetch: function () { return fetch.apply(null, arguments); }, getToken: function () { return auth.getToken(); } };
+    if (provider === "google" && folder.sheetId) {
+      return FolderProviders.createGoogleSheetBackend(Object.assign({ sheetId: folder.sheetId }, common));
+    }
     if (provider === "google") {
       return FolderProviders.createGoogleBackend(Object.assign({ folderId: folder.folderId }, common));
     }
@@ -298,11 +309,17 @@ var FolderSyncUI = (function () {
 
   function fetchImpl() { return fetch.apply(null, arguments); }
 
+  /** Link that opens a shared event's Sheet, so its owner can share it with the other scorers. */
+  function sheetUrlFor(sheetId) {
+    return "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(sheetId) + "/edit";
+  }
+
   function setupFolder(provider, kind) {
     var sessionId = get_current_session_id();
     var sessionName = currentSessionName();
     var auth = FolderAuth.get(provider);
-    var shared = kind === "shared";
+    var isSheet = kind === "sheet-create" || kind === "sheet-join";
+    var shared = kind === "shared" || isSheet;
     var linkInput = document.getElementById("storage-link");
     var link = linkInput ? linkInput.value.trim() : "";
     if (provider === "microsoft" && shared && !/^https?:\/\//i.test(link)) {
@@ -319,6 +336,20 @@ var FolderSyncUI = (function () {
         // The signed-in account's name (or email if no name is reported) becomes the scorer name on history entries.
         return auth.getUserName().then(function (name) { scorerName = name; });
       }).then(function () {
+        if (kind === "sheet-create") {
+          return FolderProviders.createGoogleSheet(Object.assign(common(), {
+            title: t("storage.sheet_title", { name: sessionName || sessionId }),
+            aboutTitle: t("storage.sheet_about_tab"),
+            aboutText: t("storage.sheet_about_text")
+          })).then(function (sheet) {
+            return { folder: { sheetId: sheet.sheetId, sheetUrl: sheetUrlFor(sheet.sheetId) }, folderName: sheet.name };
+          });
+        }
+        if (kind === "sheet-join") {
+          return auth.pickSpreadsheet().then(function (picked) {
+            return picked ? { folder: { sheetId: picked.sheetId, sheetUrl: sheetUrlFor(picked.sheetId) }, folderName: picked.name } : null;
+          });
+        }
         if (kind === "private") {
           if (provider === "google") {
             return FolderProviders.ensureGoogleFolderPath(Object.assign(common(), { path: ["PBE Focus", "scorekeeper", sessionId] }))
@@ -337,7 +368,7 @@ var FolderSyncUI = (function () {
       }).then(function (target) {
         if (!target) { return; } // picker cancelled
         target.scorerName = scorerName;
-        return finishSetup(provider, kind, sessionId, sessionName, target, common());
+        return finishSetup(provider, isSheet ? "shared" : kind, sessionId, sessionName, target, common());
       });
     }).then(function (ok) {
       if (ok && FolderSync.readConfig(sessionId)) { rerender(); updateIndicator(); }
@@ -351,7 +382,7 @@ var FolderSyncUI = (function () {
       if (marker && marker.sessionId !== sessionId) {
         return offerJoin(provider, kind, target, marker);
       }
-      if (marker || kind === "private") {
+      if (marker || kind === "private" || target.folder.sheetId) {
         return commit(provider, kind, sessionId, sessionName, target, backend);
       }
       // A picked folder with no marker becomes the parent; the quiz gets its own subfolder.
