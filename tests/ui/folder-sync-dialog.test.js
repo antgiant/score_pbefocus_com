@@ -88,6 +88,12 @@ describe('Storage & Sync dialog markup', () => {
     assert.match(g, /id="storage-sheet-join"/);
   });
 
+  it('offers QR codes for passing scores with no account or internet', () => {
+    const html = run('FolderSyncUI.dialogHTML()');
+    assert.match(html, /id="storage-qr-show"/);
+    assert.match(html, /id="storage-qr-scan"/);
+  });
+
   it('uses the Sheet backend and slower polling for a shared Google Sheet, with a link to share it', async () => {
     run(`FolderSync.writeConfig("sess-1", { provider: "google", mode: "shared", folder: { sheetId: "S1", sheetUrl: "https://docs.google.com/spreadsheets/d/S1/edit" }, folderName: "PBE Score: Q", clientId: "abc" });
          FolderAuth.google.getToken = function () { return Promise.reject({ code: "auth", status: 401 }); };`);

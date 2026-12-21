@@ -25,7 +25,9 @@ Browser support for file and protocol handlers varies. If a handler is unavailab
 Data is stored on your device by default. If you want, you can also save a quiz to your own Google Drive or OneDrive, or to a folder you share with other scorers (use the Storage button). Nothing is sent to our servers. You can still use the Export Data options under Import/Export to save copies of your data.
 
 ## Storage & Sync Note
-The Storage & Sync feature lets one or more devices keep the same quiz in a cloud folder. Each device writes only its own files and merges everyone else's, so scoring keeps working offline and catches up when the connection returns. While a quiz syncs, history entries record your signed-in account name (or email if no name is available) as the scorer name; anyone who can open a shared folder can see its scores and those names. For events with more than about 20 scorers it switches to a large-event mode automatically. Setup for site owners is described in `SYNC_SETUP.md`.
+The Storage & Sync feature lets one or more devices keep the same quiz in a cloud folder (OneDrive), or in one shared Google Sheet. Each device writes only its own part and merges everyone else's, so scoring keeps working offline and catches up when the connection returns. Neither Google nor Microsoft is asked for your name or email; you can type an optional scorer name, which anyone who can open the shared folder or Sheet can see.
+
+With no account or internet, two devices can also pass a quiz with QR codes (Storage & Sync > Show QR codes / Scan QR codes). One device shows a short loop of codes and the other scans them with its camera and merges them. After the first time, only changes since the last finished showing are sent. Nothing leaves either device.
 
 ## Contributing a Translation
 

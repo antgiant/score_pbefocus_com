@@ -1,4 +1,4 @@
-const APP_VERSION = "2.31.0";
+const APP_VERSION = "2.32.0";
 const CACHE_PREFIX = "pbe-score-keeper";
 const SHELL_CACHE_NAME = `${CACHE_PREFIX}-shell-${APP_VERSION}`;
 const STATIC_RUNTIME_CACHE_NAME = `${CACHE_PREFIX}-static-${APP_VERSION}`;
@@ -62,6 +62,9 @@ const PRECACHE_OPTIONAL_URLS = [
   "scripts/app-folder-auth.js",
   "scripts/app-folder-sync.js",
   "scripts/app-folder-sync-ui.js",
+  "scripts/app-qr-merge.js",
+  "scripts/vendor/qrcode-generator.js",
+  "scripts/vendor/jsQR.js",
   "images/ui-icons_444444_256x240.png",
   "images/ui-icons_555555_256x240.png",
   "images/ui-icons_777620_256x240.png",

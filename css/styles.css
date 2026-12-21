@@ -2582,3 +2582,10 @@ tr:nth-child(even){
 .storage-actions, .storage-footer { margin-top: 0.75rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .storage-dialog input[type="url"] { width: 100%; box-sizing: border-box; margin: 0.25rem 0; padding: 0.4rem; }
 .storage-toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--panel-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.6rem 1rem; z-index: 10001; }
+.storage-dialog input[type="text"] { width: 100%; box-sizing: border-box; margin: 0.25rem 0; padding: 0.4rem; }
+.storage-qr { border-top: 1px solid var(--border-color); margin-top: 0.75rem; padding-top: 0.5rem; }
+.storage-qr h3 { font-size: 1rem; margin: 0.25rem 0; }
+.qr-dialog { text-align: center; }
+.qr-code-box { background: #fff; display: inline-block; padding: 8px; border-radius: 6px; }
+.qr-code-box img { width: min(80vw, 420px); height: auto; image-rendering: pixelated; display: block; }
+.qr-video { width: min(90vw, 480px); max-height: 60vh; background: #000; border-radius: 6px; }

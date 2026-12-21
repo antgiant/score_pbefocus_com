@@ -127,6 +127,10 @@ var FolderSyncUI = (function () {
         '</fieldset><p class="storage-hint">' + esc(t("storage.local_desc")) + '</p>' +
         '<div id="storage-provider-panel"></div>';
     }
+    html += '<div class="storage-qr"><h3>' + esc(t("qr.section_title")) + '</h3>' +
+      '<p class="storage-hint">' + esc(t("qr.section_desc")) + '</p>' +
+      '<button type="button" class="config-add-btn" id="storage-qr-show">' + esc(t("qr.show_button")) + '</button> ' +
+      '<button type="button" class="config-add-btn" id="storage-qr-scan">' + esc(t("qr.scan_button")) + '</button></div>';
     html += '<div id="storage-dialog-message" class="storage-message" role="alert"></div>' +
       '<div class="storage-footer"><button type="button" class="config-add-btn" id="storage-close">' + esc(t("storage.close")) + '</button></div>' +
       '</div>';
@@ -253,6 +257,8 @@ var FolderSyncUI = (function () {
       if (el) { el.addEventListener("click", fn); }
     }
     on("storage-close", closeStorageDialog);
+    on("storage-qr-show", function () { if (typeof QrMergeUI !== "undefined") { QrMergeUI.showCodes(); } });
+    on("storage-qr-scan", function () { if (typeof QrMergeUI !== "undefined") { QrMergeUI.scan(); } });
 
     var sessionId = get_current_session_id();
     on("storage-sync-now", function () { FolderSync.syncNow(); });

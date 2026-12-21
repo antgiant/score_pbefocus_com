@@ -24,7 +24,9 @@ var DEFERRED_SCRIPT_PATHS = {
   folderProviders: "scripts/app-folder-providers.js",
   folderAuth: "scripts/app-folder-auth.js",
   folderSync: "scripts/app-folder-sync.js",
-  folderSyncUi: "scripts/app-folder-sync-ui.js"
+  folderSyncUi: "scripts/app-folder-sync-ui.js",
+  qrGenerator: "scripts/vendor/qrcode-generator.js",
+  qrMerge: "scripts/app-qr-merge.js"
 };
 
 var DEFERRED_FEATURE_GROUPS = {
@@ -35,7 +37,7 @@ var DEFERRED_FEATURE_GROUPS = {
   history: ["history"],
   blockManager: ["blockManager"],
   teamManager: ["teamManager"],
-  folderSync: ["folderConfig", "folderEngine", "folderProviders", "folderAuth", "folderSync", "folderSyncUi"],
+  folderSync: ["folderConfig", "folderEngine", "folderProviders", "folderAuth", "folderSync", "folderSyncUi", "qrGenerator", "qrMerge"],
   all: ["reorder", "snapshot", "importExport", "backup", "history", "blockManager", "teamManager", "folderSync"]
 };
 
