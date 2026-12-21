@@ -62,7 +62,14 @@ describe('Storage & Sync dialog markup', () => {
     assert.match(html, /id="storage-close"/);
   });
 
+  it('ships the shared PBE Focus registrations', () => {
+    assert.match(run('FOLDER_SYNC_CONFIG.google.clientId'), /^332648473500-.*\.apps\.googleusercontent\.com$/);
+    assert.strictEqual(run('FOLDER_SYNC_CONFIG.google.appId'), '332648473500');
+    assert.strictEqual(run('FOLDER_SYNC_CONFIG.microsoft.clientId'), '86d550b4-029b-4b45-abf0-c8a56aa5bffe');
+  });
+
   it('shows a not-set-up message while client IDs are empty', () => {
+    run('FOLDER_SYNC_CONFIG.google = { clientId: "", apiKey: "", appId: "" }');
     const panel = run('FolderSyncUI.providerPanelHTML("google")');
     assert.match(panel, /storage\.not_configured/);
     assert.doesNotMatch(panel, /storage-private/);
