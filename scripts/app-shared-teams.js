@@ -1,7 +1,8 @@
 /**
  * The team and block list shared with the other PBEfocus.com sites (Quiz, Coach, Flash Cards, Karaoke).
  *
- * The shared code lives in scripts/teams/ (copied from the pbefocus.com repo by its
+ * The shared code lives in scripts/teams/ (imported as './teams/...': a classic script's imports
+ * resolve against the script's own address, scripts/). It is copied from the pbefocus.com repo by its
  * scripts/sync-teams.mjs). It is loaded here after the app starts, so it never slows Score down,
  * and Score works exactly as before if it can't load.
  *
@@ -24,9 +25,9 @@ var PBEShared = null;
     var loading;
     try {
       loading = Promise.all([
-        import('./scripts/teams/client.js'),
-        import('./scripts/teams/model.js'),
-        import('./scripts/teams/seasons.js')
+        import('./teams/client.js'),
+        import('./teams/model.js'),
+        import('./teams/seasons.js')
       ]);
     } catch (error) {
       return;
@@ -57,7 +58,7 @@ var PBEShared = null;
       }
 
       function shared_open_builder(kind) {
-        return import('./scripts/teams/builders.js').then(function (builders) {
+        return import('./teams/builders.js').then(function (builders) {
           var options = { teams: teams, seasons: SEASONS, text: shared_builder_text };
           if (kind === 'blocks') builders.openBlocksBuilder(options);
           else builders.openTeamBuilder(options);
