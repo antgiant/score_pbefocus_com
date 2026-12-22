@@ -32,7 +32,8 @@ register_i18n_language('pig', {
     },
     "menu": {
       "toggle_aria": "Enu-May",
-      "toggle_title": "Enu-May"
+      "toggle_title": "Enu-May",
+      "discussion": "Iscussion-Day"
     },
     "config": {
       "title": "Onfiguration-Cay (Iz-Quay)",

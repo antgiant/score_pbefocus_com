@@ -36,7 +36,8 @@ register_i18n_language('fr', {
     },
     "menu": {
       "toggle_aria": "Menu",
-      "toggle_title": "Menu"
+      "toggle_title": "Menu",
+      "discussion": "Discussion"
     },
     "config": {
       "title": "Configuration (Quiz)",
