@@ -2589,3 +2589,15 @@ tr:nth-child(even){
 .qr-code-box { background: #fff; display: inline-block; padding: 8px; border-radius: 6px; }
 .qr-code-box img { width: min(80vw, 420px); height: auto; image-rendering: pixelated; display: block; }
 .qr-video { width: min(90vw, 480px); max-height: 60vh; background: #000; border-radius: 6px; }
+
+/* Shared Blocks and Team builders (css/pbe-builders.css) in Score's colors and themes */
+.pbe-builder {
+  --line: var(--border-color);
+  --teal-wash: var(--row-alt);
+  --teal-dark: var(--link-color);
+  --brand-fill: #3447c9;
+  --brand-fill-hover: #2a3aa3;
+  background: var(--panel-bg);
+  color: var(--text-color);
+}
+.pbe-builder input, .pbe-builder select { background: var(--control-bg); color: var(--text-color); border: 1px solid var(--border-color); }

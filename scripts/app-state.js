@@ -452,8 +452,16 @@ async function createNewSession(name) {
   const temp_timer_first_point_seconds = (Number.isFinite(timerFirstValue) && timerFirstValue >= 0) ? timerFirstValue : timerFirstPointFallback;
   const temp_timer_subsequent_point_seconds = (Number.isFinite(timerSubsequentValue) && timerSubsequentValue >= 0) ? timerSubsequentValue : timerSubsequentFallback;
   const temp_timer_warning_flash_seconds = (Number.isFinite(timerWarningFlashValue) && timerWarningFlashValue >= 0) ? timerWarningFlashValue : timerWarningFlashFallback;
-  const temp_block_names = get_block_names();
-  const temp_team_names = get_team_names();
+  let temp_block_names = get_block_names();
+  let temp_team_names = get_team_names();
+  // Your saved teams and blocks, shared with the other PBEfocus.com sites, come first when there are any
+  const shared = (typeof shared_names_for_new_session === 'function') ? shared_names_for_new_session() : null;
+  if (shared && shared.teamNames.length) {
+    temp_team_names = [null].concat(shared.teamNames);
+  }
+  if (shared && shared.blockNames.length) {
+    temp_block_names = [temp_block_names[0]].concat(shared.blockNames);
+  }
 
   // Generate new session ID
   const sessionId = generateSessionId();

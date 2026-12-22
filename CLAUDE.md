@@ -382,3 +382,8 @@ Available in `app-state.js`:
 - Always use ordered getter functions (`getOrderedTeams()`, etc.) not raw maps
 
 
+
+## Shared teams and blocks (with the other PBEfocus.com sites)
+- `scripts/teams/` and `css/pbe-builders.css` are **vendored copies** of `pbefocus.com/shared/teams/`; change them there and run `node scripts/sync-teams.mjs` in that repo.
+- `scripts/app-shared-teams.js` loads them after start-up. New sessions take team and block names from the shared list when it has any (`shared_names_for_new_session`, used in `createNewSession`); existing sessions never change, and removing a team or block in a session never touches the shared list. "Save teams and blocks to my list" only adds names.
+- Tests: `tests/unit/shared-teams.test.js`.

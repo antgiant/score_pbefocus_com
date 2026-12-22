@@ -1,4 +1,4 @@
-const APP_VERSION = "2.32.1";
+const APP_VERSION = "2.33.0";
 const CACHE_PREFIX = "pbe-score-keeper";
 const SHELL_CACHE_NAME = `${CACHE_PREFIX}-shell-${APP_VERSION}`;
 const STATIC_RUNTIME_CACHE_NAME = `${CACHE_PREFIX}-static-${APP_VERSION}`;
@@ -34,6 +34,7 @@ const PRECACHE_REQUIRED_URLS = [
   "scripts/app-embedding-api.js",
   "scripts/app-embedding-commands.js",
   "scripts/app-embedding-events.js",
+  "scripts/app-shared-teams.js",
   "scripts/app.js",
   "scripts/i18n/en.js",
   "scripts/i18n/es.js",
@@ -67,6 +68,13 @@ const PRECACHE_OPTIONAL_URLS = [
   "scripts/app-qr-merge.js",
   "scripts/vendor/qrcode-generator.js",
   "scripts/vendor/jsQR.js",
+  "scripts/teams/model.js",
+  "scripts/teams/ydoc.js",
+  "scripts/teams/client.js",
+  "scripts/teams/drafts.js",
+  "scripts/teams/builders.js",
+  "scripts/teams/seasons.js",
+  "css/pbe-builders.css",
   "images/ui-icons_444444_256x240.png",
   "images/ui-icons_555555_256x240.png",
   "images/ui-icons_777620_256x240.png",

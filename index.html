@@ -94,6 +94,7 @@
     })();
   </script>
   <link href="css/jquery-ui.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/pbe-builders.css">
   <link rel="stylesheet" href="css/styles.css">
   <script defer src="scripts/jquery-3.7.1.min.js"></script>
   <script defer src="scripts/jquery-ui.min.js"></script>
@@ -118,6 +119,7 @@
   <script defer src="scripts/app-embedding-api.js"></script>
   <script defer src="scripts/app-embedding-commands.js"></script>
   <script defer src="scripts/app-embedding-events.js"></script>
+  <script defer src="scripts/app-shared-teams.js"></script>
   <script defer src="scripts/app.js"></script>
 
 </head>
@@ -166,6 +168,9 @@
             <div class="header-menu-actions">
               <button id="import_export_button" class="config-add-btn header-menu-action-btn" type="button" onclick="showImportExportDialog()" data-i18n="advanced.title"></button>
               <button id="change_log_button" class="config-add-btn header-menu-action-btn" type="button" onclick="showChangeLogDialog()" data-i18n="edit_log.see_all_changes"></button>
+              <button id="shared_blocks_button" class="config-add-btn header-menu-action-btn" type="button" onclick="open_shared_builder('blocks')" data-i18n="shared_teams.blocks_button" disabled></button>
+              <button id="shared_teams_button" class="config-add-btn header-menu-action-btn" type="button" onclick="open_shared_builder('teams')" data-i18n="shared_teams.teams_button" disabled></button>
+              <button id="shared_save_button" class="config-add-btn header-menu-action-btn" type="button" onclick="save_session_to_shared_list()" data-i18n="shared_teams.save_button" disabled></button>
             </div>
             <div class="header-menu-install-actions">
               <button id="install_app_button" class="config-add-btn header-menu-action-btn" type="button" onclick="promptInstallApp()" data-i18n="advanced.install_app"></button>
@@ -504,7 +509,7 @@
     </div>
     <div id="scores_tabs_placeholder"></div>
     <footer><p><span data-i18n="footer.feedback">Have an idea to make this better?</span> <a id="footer_feedback_link" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/forms/d/e/1FAIpQLSfp9N-Zryv6H0Dw70PVC9ImTH81JabJ6LGA-DgCjhAn1SQqjA/viewform?usp=dialog" data-feedback-base-url="https://docs.google.com/forms/d/e/1FAIpQLSfp9N-Zryv6H0Dw70PVC9ImTH81JabJ6LGA-DgCjhAn1SQqjA/viewform?usp=dialog" data-feedback-version-entry="entry.1929638831" data-i18n="footer.let_me_know">Let me know</a>.</p>
-    <p><center data-i18n="footer.version" data-i18n-version="2.32.1">v 2.32.1</center></p></footer>
+    <p><center data-i18n="footer.version" data-i18n-version="2.33.0">v 2.33.0</center></p></footer>
 </body>
 
 </html>
