@@ -1,4 +1,4 @@
-const APP_VERSION = "2.33.0";
+const APP_VERSION = "2.34.0";
 const CACHE_PREFIX = "pbe-score-keeper";
 const SHELL_CACHE_NAME = `${CACHE_PREFIX}-shell-${APP_VERSION}`;
 const STATIC_RUNTIME_CACHE_NAME = `${CACHE_PREFIX}-static-${APP_VERSION}`;
@@ -34,6 +34,7 @@ const PRECACHE_REQUIRED_URLS = [
   "scripts/app-embedding-api.js",
   "scripts/app-embedding-commands.js",
   "scripts/app-embedding-events.js",
+  "scripts/app-teams-sync.js",
   "scripts/app-shared-teams.js",
   "scripts/app.js",
   "scripts/i18n/en.js",

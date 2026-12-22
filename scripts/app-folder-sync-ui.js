@@ -127,6 +127,7 @@ var FolderSyncUI = (function () {
         '</fieldset><p class="storage-hint">' + esc(t("storage.local_desc")) + '</p>' +
         '<div id="storage-provider-panel"></div>';
     }
+    html += teamsSectionHTML(config);
     html += '<div class="storage-qr"><h3>' + esc(t("qr.section_title")) + '</h3>' +
       '<p class="storage-hint">' + esc(t("qr.section_desc")) + '</p>' +
       '<button type="button" class="config-add-btn" id="storage-qr-show">' + esc(t("qr.show_button")) + '</button> ' +
@@ -135,6 +136,33 @@ var FolderSyncUI = (function () {
       '<div class="storage-footer"><button type="button" class="config-add-btn" id="storage-close">' + esc(t("storage.close")) + '</button></div>' +
       '</div>';
     return html;
+  }
+
+  /** The device's team and block list: it syncs with the same account, in a private folder. */
+  function teamsSectionHTML(config) {
+    if (typeof TeamsSync === "undefined") { return ""; }
+    var status = TeamsSync.getStatus();
+    var html = '<div class="storage-teams"><h3>' + esc(t("storage.teams_title")) + '</h3>';
+    if (status.state !== "off") {
+      html += '<p class="storage-hint">' + esc(t("storage.teams_on", { provider: providerName(status.provider) })) + '</p>';
+      if (status.state === "auth") { html += '<p class="storage-warning">' + esc(t("storage.teams_reconnect")) + '</p>'; }
+      else if (status.lastSync) { html += '<p class="storage-hint">' + esc(t("storage.last_sync", { time: formatTime(status.lastSync) })) + '</p>'; }
+      html += '<button type="button" class="config-add-btn" id="storage-teams-stop">' + esc(t("storage.teams_stop")) + '</button>';
+    } else if (config && config.provider !== "local") {
+      html += '<p class="storage-hint">' + esc(t("storage.teams_offer", { provider: providerName(config.provider) })) + '</p>' +
+        '<button type="button" class="config-add-btn" id="storage-teams-start">' + esc(t("storage.teams_start")) + '</button>';
+    } else {
+      html += '<p class="storage-hint">' + esc(t("storage.teams_off")) + '</p>';
+    }
+    return html + '</div>';
+  }
+
+  /** After a quiz starts syncing, its account keeps the team and block list too (never in the shared folder). */
+  function startTeamsSync(provider) {
+    if (typeof TeamsSync === "undefined") { return Promise.resolve(); }
+    var current = TeamsSync.readConfig();
+    if (current && current.provider === provider) { return TeamsSync.start(teams_sync_deps()).catch(function () {}); }
+    return TeamsSync.enable(provider, teams_sync_deps()).catch(function () {});
   }
 
   function radio(value, label, selected) {
@@ -261,7 +289,12 @@ var FolderSyncUI = (function () {
     on("storage-qr-scan", function () { if (typeof QrMergeUI !== "undefined") { QrMergeUI.scan(); } });
 
     var sessionId = get_current_session_id();
-    on("storage-sync-now", function () { FolderSync.syncNow(); });
+    on("storage-sync-now", function () { FolderSync.syncNow(); if (typeof TeamsSync !== "undefined") { TeamsSync.syncNow(); } });
+    on("storage-teams-stop", function () { TeamsSync.disable(); rerender(); });
+    on("storage-teams-start", function () {
+      var config = FolderSync.readConfig(sessionId);
+      guarded(function () { return TeamsSync.enable(config.provider, teams_sync_deps()); }).then(function () { rerender(); });
+    });
     on("storage-stop", function () { FolderSync.disable(sessionId); rerender(); updateIndicator(); });
     on("storage-scorer-save", function () {
       FolderSync.setScorerName(sessionId, readScorerName("storage-scorer-edit"));
@@ -274,7 +307,11 @@ var FolderSyncUI = (function () {
       guarded(function () {
         return reauth.signIn(shared);
       }).then(function (ok) {
-        if (ok) { FolderSync.syncNow(); rerender(); }
+        if (ok) {
+          FolderSync.syncNow();
+          if (typeof TeamsSync !== "undefined" && TeamsSync.readConfig()) { TeamsSync.start(teams_sync_deps()).catch(function () {}); }
+          rerender();
+        }
       });
     });
 
@@ -425,6 +462,8 @@ var FolderSyncUI = (function () {
   function commit(provider, kind, sessionId, sessionName, target, backend) {
     return backend.put(FolderProviders.MARKER_NAME, FolderProviders.buildMarker({ sessionId: sessionId, name: sessionName })).then(function () {
       return FolderSync.enable(sessionId, { provider: provider, mode: kind, folder: target.folder, folderName: target.folderName, scorerName: target.scorerName || null });
+    }).then(function (result) {
+      return startTeamsSync(provider).then(function () { return result; });
     });
   }
 
@@ -460,6 +499,8 @@ var FolderSyncUI = (function () {
     }).then(function (result) {
       if (!result || !result.success) { throw { code: "import-failed" }; }
       return FolderSync.enable(marker.sessionId, { provider: provider, mode: kind, folder: target.folder, folderName: target.folderName, scorerName: target.scorerName || null });
+    }).then(function () {
+      return startTeamsSync(provider);
     }).then(function () {
       if (typeof switchSession === "function") { return switchSession(marker.sessionId); }
     }).then(function () {

@@ -66,6 +66,10 @@ var PBEShared = null;
       }
 
       PBEShared = { teams: teams, names: shared_names, saveSession: shared_save_session, openBuilder: shared_open_builder };
+      // Cloud sync of the list, when this device syncs a quiz (scripts/app-teams-sync.js)
+      if (typeof TeamsSync !== 'undefined') {
+        TeamsSync.attach(teams, teams_sync_deps()).catch(function () {});
+      }
       if (typeof update_shared_teams_buttons === 'function') update_shared_teams_buttons();
     }).catch(function () {
       PBEShared = null;
