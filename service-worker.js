@@ -1,4 +1,4 @@
-const APP_VERSION = "2.32.0";
+const APP_VERSION = "2.32.1";
 const CACHE_PREFIX = "pbe-score-keeper";
 const SHELL_CACHE_NAME = `${CACHE_PREFIX}-shell-${APP_VERSION}`;
 const STATIC_RUNTIME_CACHE_NAME = `${CACHE_PREFIX}-static-${APP_VERSION}`;
@@ -42,6 +42,8 @@ const PRECACHE_REQUIRED_URLS = [
   "apple-touch-icon.png",
   "android-chrome-192x192.png",
   "android-chrome-512x512.png",
+  "android-chrome-512x512-maskable.png",
+  "favicon.svg",
   "favicon-16x16.png",
   "favicon-32x32.png"
 ];
